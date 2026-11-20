@@ -6,7 +6,7 @@ import { Notifier } from '../../notifier'
 import proto from '../../protos/protos'
 import { StationInfo } from '../../storage/types'
 import { playerNextTrackDirective, playerPreviousTrackDirective, textToDirectiveMap } from '../alice/base-provider'
-import { DirectiveFunctionProvider, mmSemanticFrame, ttsPlayPlaceholderDirective, WrappedDirective } from '../alice/directives'
+import { chironAliceResponseDivUiShowViewDirective, DirectiveFunctionProvider, mmSemanticFrame, ttsPlayPlaceholderDirective, WrappedDirective } from '../alice/directives'
 import { continueSessionStage1SemanticFrame } from '../alice/typed-payloads'
 
 export interface AlarmMetadata {
@@ -43,6 +43,7 @@ export type InputMetadata = {
     environmentState: proto.NAlice.NAliceApi.ITEnvironmentState
     gender: string
     info: StationInfo
+    platform: string
     timers: TimerMetadata[]
   }>,
   readyToUse: Partial<{
@@ -408,6 +409,7 @@ export class InputHandler {
       return {
         dialogFinished: !partialResponse.shouldListen,
         directives: [
+          ...(metadata.internal.platform === 'chiron' ? [chironAliceResponseDivUiShowViewDirective(partialResponse.text)] : []),
           ...(partialResponse.directives.map(directive =>
             this.properties.directiveFunctionProvider
               .convertToWrappedDirective(directive, metadata)).filter(Boolean) as WrappedDirective[]),
@@ -426,6 +428,7 @@ export class InputHandler {
     return {
       dialogFinished: false,
       directives: [
+        ...(metadata.internal.platform === 'chiron' ? [chironAliceResponseDivUiShowViewDirective(partialResponse.text)] : []),
         ...(partialResponse.directives.map(directive =>
           this.properties.directiveFunctionProvider.convertToWrappedDirective(directive, metadata))
           .filter(Boolean) as WrappedDirective[]),

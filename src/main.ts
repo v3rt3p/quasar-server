@@ -30,6 +30,7 @@ import { registerScbhYandexNetRouter } from './routers/scbh.yandex.net'
 import { registerStartupMobileYandexNetRouter } from './routers/startup.mobile.yandex.net'
 import { registerUniproxyAliceYandexNetRouter } from './routers/uniproxy.alice.yandex.net'
 import { InputMetadataEntry } from './routers/uniproxy/input-handler'
+import { MultiActivationHandler } from './routers/uniproxy/multi-activation'
 import { UniProxyConnection } from './routers/uniproxy/uniproxy-connection'
 import { quasarConfigPatch } from './storage/config-patch'
 import { TypeORMDatabaseStationInfoStorage } from './storage/database'
@@ -115,6 +116,7 @@ const server = app.listen(environment.PORT, error => {
 
 const uniProxyRouter = registerUniproxyAliceYandexNetRouter({
   audioMetadata: new BufferedAudioMetadataBackend(environment.AUDIO_METADATA_URLS),
+  multiActivationHandler: new MultiActivationHandler(storage, environment.MULTI_ACTIVATION_THRESHOLD),
   music: musicBackend,
   musicManager: new MusicManager(musicBackend),
   processor: new BasicProcessorBackend(environment.PROCESSOR_BASIC_URL),
@@ -178,6 +180,81 @@ async function runForConnections (duidOrAll: string,
     .map(connections => [...connections[1].values()])]
     .flat().map(connection => action(connection)))
 }
+
+apiServer.get('/wakegroups', async () => {
+  return await storage.getWakeGroups()
+}, {
+  detail: {
+    summary: 'Get list of wake groups',
+    tags: ['wakegroup']
+  },
+  response: {
+    200: z.array(z.object({
+      duids: z.array(z.string()).describe('Wake group devices'),
+      id: z.string().describe('Wake group ID'),
+      name: z.string().describe('Wake group name')
+    }))
+  }
+})
+
+apiServer.post('/wakegroups', async ({ body }) => {
+  return await storage.createWakeGroup(body.name, body.duids)
+}, {
+  body: z.object({
+    duids: z.array(z.string()).describe('Wake group devices'),
+    name: z.string().describe('Wake group name')
+  }),
+  detail: {
+    summary: 'Create wake group',
+    tags: ['wakegroup']
+  },
+  response: {
+    200: z.object({
+      duids: z.array(z.string()).describe('Wake group devices'),
+      id: z.string().describe('Wake group ID'),
+      name: z.string().describe('Wake group name')
+    })
+  }
+})
+
+apiServer.patch('/wakegroups/:id', async ({ body, params }) => {
+  return await storage.updateWakeGroup(params.id, body.name, body.duids)
+}, {
+  body: z.object({
+    duids: z.array(z.string()).optional().describe('Wake group devices'),
+    name: z.string().optional().describe('Wake group name')
+  }),
+  detail: {
+    summary: 'Change wake group',
+    tags: ['wakegroup']
+  },
+  params: z.object({
+    id: z.string().describe('Wake group ID')
+  }),
+  response: {
+    200: z.object({
+      duids: z.array(z.string()).describe('Wake group devices'),
+      id: z.string().describe('Wake group ID'),
+      name: z.string().describe('Wake group name')
+    })
+  }
+})
+
+apiServer.delete('/wakegroups/:id', async ({ params }) => {
+  await storage.deleteWakeGroup(params.id)
+  return {}
+}, {
+  detail: {
+    summary: 'Delete wake group',
+    tags: ['wakegroup']
+  },
+  params: z.object({
+    id: z.string().describe('Wake group ID')
+  }),
+  response: {
+    200: z.object({})
+  }
+})
 
 apiServer.get('/devices', async () => {
   const infos = await storage.getStationInfos()

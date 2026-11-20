@@ -1,5 +1,6 @@
 import { config } from 'dotenv'
 import { randomBytes } from 'node:crypto'
+import timestring from 'timestring'
 import { z } from 'zod'
 
 config({
@@ -18,6 +19,8 @@ const environmentType = z.intersection(z.object({
   FUNCTION_STATE_SERVER_PORT: z.string().default('31114').transform(value => Number.parseInt(value)),
 
   GLAGOL_JWT_KEY: z.string().default(randomBytes(16).toString('hex')),
+
+  MULTI_ACTIVATION_THRESHOLD: z.string().default('1s').transform(value => timestring(value, 'ms')),
 
   MUSIC_SERVICE_BASIC_URL: z.url().optional(),
 

@@ -13,6 +13,7 @@
   "dependencies": {
     "@bksp/style-guide": "^1.5.0",
     "@discordjs/opus": "^0.10.0",
+    "@divkitframework/jsonbuilder": "33.12.0",
     "@elysia/openapi": "^1.4.15",
     "@elysiajs/node": "^1.4.5",
     "@sentry/node": "^10.52.0",
@@ -23,6 +24,7 @@
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^24.12.3",
     "@types/node-forge": "^1.3.14",
+    "@types/timestring": "^7.0.0",
     "@types/ws": "^8.18.1",
     "@v3rt3p/types": "github:v3rt3p/types#1.0.24",
     "async-sema": "^3.1.1",
@@ -42,6 +44,7 @@
     "protobufjs": "^8.2.0",
     "quasar-server": "link:",
     "sharp": "^0.35.5",
+    "timestring": "^7.0.0",
     "tslog": "^4.10.2",
     "tsx": "^4.21.0",
     "typeorm": "^0.3.29",

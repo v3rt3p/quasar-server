@@ -13,6 +13,7 @@ import { getDirectiveFunctionProvider } from '../alice/base-provider'
 import { applyPlayerPlaybackQueueDirective, audioPlayDirective, DirectiveFunctionProvider, mmSemanticFrame, RawDirective, setAudioPlayerSequenceStateDirective, setLocationDirective, setTimezoneDirective, stackRecoverNextTrackDirective, WrappedDirective } from '../alice/directives'
 import { continueSessionStage2SemanticFrame, ttsSemanticFrame } from '../alice/typed-payloads'
 import { AlarmMetadata, InputHandler, InputMetadata, InputResult, TextInput, TimerMetadata } from './input-handler'
+import { MultiActivationHandler } from './multi-activation'
 import { VoiceInputHandler } from './voice-input-handler'
 
 type TServerMessage = proto.NAlice.NAliceApi.ITServerMessage
@@ -34,6 +35,7 @@ enum CloseDialogReason {
 
 export interface UniProxyConnectionParameters {
   audioMetadata: AudioMetadataBackend
+  multiActivationHandler: MultiActivationHandler
   music: MusicBackend
   musicManager: MusicManager
   processor: ProcessorBackend
@@ -62,6 +64,7 @@ export class UniProxyConnection {
   private inputSpan: Span | undefined = undefined
   private lastOutputAudioStreamId: number = 1024
   private readonly logger = getLogger<UniProxyConnection>()
+
   private readonly sendLock = new Sema(1)
 
   private readonly sessionId = randomUUID()
@@ -683,8 +686,10 @@ export class UniProxyConnection {
                 } else if (data.Command?.MusicPlay) {
                   if (data.Command.MusicPlay.ContentId?.Id) {
                     const id = data.Command.MusicPlay.ContentId.Id
-                    const startFromItemId = data.Command.MusicPlay.StartFromTrackId
-                    await this.parameters.music.createQueue(this.deviceId, id, startFromItemId ?? undefined, false)
+                    if (id !== 'user:onyourwave') {
+                      const startFromItemId = data.Command.MusicPlay.StartFromTrackId
+                      await this.parameters.music.createQueue(this.deviceId, id, startFromItemId ?? undefined, false)
+                    }
                   }
                   textInput = {
                     data: {
@@ -819,6 +824,14 @@ export class UniProxyConnection {
   private async handleVoiceInputEvent (clientMessage: TClientMessage): Promise<void> {
     const voiceInputHeader = clientMessage.Event!.VoiceInput!.Header!
     const eventHeader = clientMessage.Event!.Header!
+
+    this.voiceInputReferenceMessageId = eventHeader.MessageId!
+    const canActivate = await this.parameters.multiActivationHandler.allowActivation(this.deviceId)
+    if (!canActivate) {
+      this.handleServerCancel()
+      return
+    }
+
     if (!voiceInputHeader.DialogId || voiceInputHeader.DialogId !== this.dialogId) {
       this.inputHandler.closeSession()
       this.closeDialog(CloseDialogReason.INTERRUPTION)
@@ -835,9 +848,9 @@ export class UniProxyConnection {
     }
 
     this.voiceInputStreamId = eventHeader.StreamId!
-    this.voiceInputReferenceMessageId = eventHeader.MessageId!
     this.voiceInputReferenceRequestId = voiceInputHeader.RequestId!
     this.voiceInputReferenceSequenceNumber = voiceInputHeader.SequenceNumber!
+
     this.voiceInputHandler.handleVoiceInputEvent({
       metadata: await this.parseQuasarMetadata(
         proto.NAlice.NAliceApi.TDeviceState.decode(
@@ -926,9 +939,11 @@ export class UniProxyConnection {
     return {
       internal: {
         alarms,
+        deviceId: this.deviceId,
         deviceState,
         environmentState,
         info: deviceInfo,
+        platform: this.platform,
         timers
       },
       readyToUse: {

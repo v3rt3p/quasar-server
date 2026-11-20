@@ -1,6 +1,9 @@
 import { MusicTrack, MusicTrackWithUrl } from '@v3rt3p/types/music'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import z from 'zod'
 
+import { QuasarCardDocument, QuasarTarget, QuasarTemplates } from '../../divui/quasar'
 import { getBlurredUrl } from '../../helpers'
 import { getLogger } from '../../logger'
 import { encodeProtobufStruct } from '../../protobuf'
@@ -330,3 +333,450 @@ export const setLocationDirective = (longitude: number, latitude: number, isPayl
     Type: 'client_action'
   }
 })
+
+export const divUiShowViewDirective = <
+  Target extends QuasarTarget,
+  Names extends string = never
+>(globalTemplates: Record<string, QuasarTemplates<Target, Names>>,
+    body: QuasarCardDocument<Target, Names>,
+    terminateActions: string[], cardId: string, cardName: string, priority?: number): WrappedDirective => ({
+    priority,
+    quasarDirective: {
+      IsLedSilent: true,
+      Name: 'divui_show_view',
+      PayloadRaw: proto.NAlice.TLayeredDivUICapability.TDivUIShowViewDirective.encode({
+        Div2Card: {
+          CardName: 'default_div_text_card_name',
+          GlobalTemplates: Object.fromEntries(Object.entries(globalTemplates).map(([key, value]) => ([key, {
+            StringBody: JSON.stringify(value)
+          }]))),
+          Id: {
+            CardId: cardId,
+            CardName: cardName
+          },
+          StringBody: JSON.stringify(body)
+        },
+        Name: 'default_div_text_card',
+        OverlayBehaviour: proto.NAlice.TLayeredDivUICapability.TDivUIShowViewDirective.EOverlayBehaviour.Hide,
+        TerminateActions: terminateActions
+      }).finish(),
+      Type: 'client_action',
+    }
+  })
+
+const textDivUiTemplate: (text: string) => QuasarCardDocument<'chiron', 'background_lottie_speech_global_template' |
+  'background_lottie_speech_vertical_global_template' |
+  'close_button_wrapper_global_template'> = (text) => ({
+    card: {
+      log_id: 'conversation_page',
+      states: [
+        {
+          div: {
+            extensions: [
+              {
+                id: 'alice_voice_control',
+                params: {
+                  voice_controls_raw: [
+                    Buffer.from(proto.NAlice.TVoiceControl.encode({
+                      Actions: [{
+                        ConditionalSemanticFrame: {
+                          SmartScreenCloseCardSemanticFrame: {}
+                        },
+                        TypedCallbackSerialized: {
+                          RequestParams: {
+                            DisableOutputSpeech: false,
+                            DisableShouldListen: true,
+                            IsParallel: false,
+                            RequestType: proto.NAlice.TRequestParams.ERequestType.Dialog
+                          },
+                          TypedCallbackSerialized: proto.google.protobuf.Any.encode({
+                            typeUrl: 'type.googleapis.com/NAlice.TCentaurGoBackwardTypedCallback',
+                            value: proto.NAlice.TCentaurGoBackwardTypedCallback.encode({
+                              Identifier: {
+                                CardId: 'conversation_page_key_static_key',
+                                CardName: 'conversation'
+                              }
+                            }).finish()
+                          }).finish()
+                        }
+                      }],
+                      ActivationConditions: [{
+                        AlwaysTrueCondition: {}
+                      }]
+                    }).finish()).toString('base64')
+                  ]
+                }
+              }
+            ],
+            height: {
+              type: 'match_parent'
+            },
+            items: [
+              {
+                close_button_wrapper_closeButtonProps_actions: [
+                  {
+                    log_id: 'close_fullscreen',
+                    url: `centaur://local_command?local_commands=${encodeURIComponent(JSON.stringify([
+                      'execute_terminate_actions'
+                    ]))}&id=${encodeURIComponent(JSON.stringify({
+                      cardId: 'conversation_page_key_static_key', cardName: 'conversation'
+                    }))}`
+                  }
+                ],
+                close_button_wrapper_closeButtonProps_background: [
+                  {
+                    color: '#0b0f14',
+                    type: 'solid'
+                  }
+                ],
+                close_button_wrapper_closeButtonProps_tint_color: '#80e6eef9',
+                close_button_wrapper_items: [
+                  {
+                    background: [
+                      {
+                        color: '#0b0f14',
+                        type: 'solid'
+                      }
+                    ],
+                    height: {
+                      type: 'match_parent'
+                    },
+                    items: [
+                      {
+                        id: 'BackgroundLottieSpeech',
+                        states: [
+                          {
+                            div: {
+                              type: 'background_lottie_speech_vertical_global_template'
+                            },
+                            state_id: 'vertical'
+                          },
+                          {
+                            div: {
+                              type: 'background_lottie_speech_global_template'
+                            },
+                            state_id: 'horizontal'
+                          }
+                        ],
+                        type: 'state'
+                      },
+                      {
+                        height: {
+                          type: 'match_parent'
+                        },
+                        items: [
+                          {
+                            alignment_horizontal: 'center',
+                            alignment_vertical: 'center',
+                            height: {
+                              type: 'match_parent'
+                            },
+                            items: [
+                              {
+                                font_size: '@{isVertical ? 56 : 64}',
+                                font_weight: 'regular',
+                                height: {
+                                  type: 'match_parent'
+                                },
+                                letter_spacing: 1.2,
+                                text,
+                                text_alignment_horizontal: 'center',
+                                text_alignment_vertical: 'center',
+                                text_color: '#e6eef9',
+                                type: 'text',
+                                width: {
+                                  type: 'match_parent'
+                                }
+                              }
+                            ],
+                            orientation: 'vertical',
+                            paddings: {
+                              bottom: '@{isVertical ? 48 : 168}',
+                              left: '@{isVertical ? 48 : 168}',
+                              right: '@{isVertical ? 48 : 168}',
+                              top: '@{isVertical ? 48 : 148}'
+                            },
+                            type: 'gallery',
+                            width: {
+                              type: 'match_parent'
+                            }
+                          },
+                          {
+                            background: [
+                              {
+                                angle: 270,
+                                colors: [
+                                  '#990b0f14',
+                                  '#000b0f14'
+                                ],
+                                type: 'gradient'
+                              }
+                            ],
+                            delimiter_style: {
+                              color: '#0fff'
+                            },
+                            height: {
+                              type: 'fixed',
+                              value: 168
+                            },
+                            type: 'separator',
+                            width: {
+                              type: 'match_parent'
+                            }
+                          }
+                        ],
+                        orientation: 'overlap',
+                        type: 'container',
+                        width: {
+                          type: 'match_parent'
+                        }
+                      }
+                    ],
+                    orientation: 'overlap',
+                    type: 'container',
+                    width: {
+                      type: 'match_parent'
+                    }
+                  }
+                ],
+                close_button_wrapper_suggests: [
+                  {
+                    delimiter_style: {
+                      color: '#0fff'
+                    },
+                    type: 'separator'
+                  }
+                ],
+                type: 'close_button_wrapper_global_template'
+              },
+              {
+                alignment_horizontal: 'left',
+                alignment_vertical: 'top',
+                delimiter_style: {
+                  color: '#0fff'
+                },
+                height: {
+                  type: 'fixed',
+                  value: 1
+                },
+                id: 'block_for_on_load_actions',
+                type: 'separator',
+                width: {
+                  type: 'fixed',
+                  value: 1
+                }
+              }
+            ],
+            orientation: 'overlap',
+            type: 'container',
+            width: {
+              type: 'match_parent'
+            }
+          },
+          state_id: 0
+        }
+      ],
+      variable_triggers: [
+        {
+          actions: [
+            {
+              log_id: 'chvr1',
+              url: 'div-action://set_variable?name=isVertical&value=true'
+            },
+            {
+              log_id: 'set_orientation_vertical',
+              url: 'div-action://set_state?state_id=0/BackgroundLottieSpeech/vertical&temporary=false'
+            }
+          ],
+          condition: '@{isPortrait}'
+        },
+        {
+          actions: [
+            {
+              log_id: 'chvr2',
+              url: 'div-action://set_variable?name=isVertical&value=false'
+            },
+            {
+              log_id: 'set_orientation_horizontal',
+              url: 'div-action://set_state?state_id=0/BackgroundLottieSpeech/horizontal&temporary=false'
+            }
+          ],
+          condition: '@{!isPortrait}'
+        }
+      ],
+      variables: [
+        {
+          name: 'isVertical',
+          type: 'boolean',
+          value: false
+        }
+      ]
+    },
+    templates: {}
+  })
+
+const closeButtonImageBase64 = readFileSync(path.join(process.cwd(), 'assets', 'close.png')).toString('base64')
+
+export const chironAliceResponseDivUiShowViewDirective = (text: string) =>
+  divUiShowViewDirective({
+    background_lottie_speech_global_template: {
+      background_lottie_speech_global_template: {
+        custom_props: {
+          steps: [
+            {
+              count: {
+                type: 'infinity'
+              },
+              scale: 'center',
+              source: {
+                cacheKey: '38bb69b3acd88363e54e52c4f7215dc8',
+                fileName: 'lotties/speech.json',
+                type: 'assets'
+              }
+            }
+          ]
+        },
+        custom_type: 'lottie',
+        height: {
+          type: 'match_parent'
+        },
+        type: 'custom',
+        width: {
+          type: 'match_parent'
+        }
+      }
+    },
+    background_lottie_speech_vertical_global_template: {
+      background_lottie_speech_vertical_global_template: {
+        custom_props: {
+          steps: [
+            {
+              count: {
+                type: 'infinity'
+              },
+              scale: 'center',
+              source: {
+                cacheKey: '38bb69b3acd88363e54e52c4f7215dc8_vertical',
+                fileName: 'lotties/speech_vertical.json',
+                type: 'assets'
+              }
+            }
+          ]
+        },
+        custom_type: 'lottie',
+        height: {
+          type: 'match_parent'
+        },
+        type: 'custom',
+        width: {
+          type: 'match_parent'
+        }
+      }
+    } as QuasarTemplates<'chiron'>,
+    close_button_wrapper_global_template: {
+      close_button_wrapper_global_template: {
+        height: {
+          type: 'match_parent',
+          weight: 1
+        },
+        items: [
+          {
+            $items: 'close_button_wrapper_items',
+            height: {
+              type: 'match_parent'
+            },
+            type: 'container',
+            width: {
+              type: 'match_parent'
+            }
+          },
+          {
+            alignment_horizontal: 'right',
+            alignment_vertical: 'top',
+            items: [
+              {
+                $actions: 'close_button_wrapper_closeButtonProps_actions',
+                $alpha: 'close_button_wrapper_closeButtonProps_alpha',
+                $background: 'close_button_wrapper_closeButtonProps_background',
+                $visibility_actions: 'close_button_wrapper_closeButtonProps_visibility_actions',
+                alignment_horizontal: 'right',
+                border: {
+                  corner_radius: 100
+                },
+                height: {
+                  type: 'fixed',
+                  value: 72
+                },
+                items: [
+                  {
+                    $tint_color: 'close_button_wrapper_closeButtonProps_tint_color',
+                    appearance_animation: {
+                      duration: 300,
+                      interpolator: 'ease_in_out',
+                      type: 'fade'
+                    },
+                    height: {
+                      type: 'match_parent'
+                    },
+                    high_priority_preview_show: true,
+                    image_url: '',
+                    preview: closeButtonImageBase64,
+                    type: 'image',
+                    width: {
+                      type: 'match_parent'
+                    }
+                  }
+                ],
+                margins: {
+                  right: 36,
+                  top: 36
+                },
+                paddings: {
+                  bottom: 12,
+                  left: 12,
+                  right: 12,
+                  top: 12
+                },
+                type: 'container',
+                width: {
+                  type: 'fixed',
+                  value: 72
+                }
+              }
+            ],
+            type: 'container'
+          },
+          {
+            $items: 'close_button_wrapper_suggests',
+            alignment_horizontal: 'left',
+            alignment_vertical: 'bottom',
+            type: 'container',
+            width: {
+              type: 'match_parent',
+              weight: 1
+            }
+          }
+        ],
+        orientation: 'overlap',
+        type: 'container',
+        width: {
+          type: 'match_parent',
+          weight: 1
+        }
+      }
+    },
+  }, textDivUiTemplate(text), [
+    `dialog://?directives=${encodeURIComponent(JSON.stringify([
+        {
+            name: 'divui_hide_view',
+            payload: {
+                Identifier: {
+                    CardId: 'conversation_page_key_static_key',
+                    CardName: 'conversation'
+                }
+            },
+            type: 'client_action'
+        }
+    ]))}`,
+    `centaur://local_command?local_commands=${encodeURIComponent(JSON.stringify(['io_service_stop_conversaion']))}`
+  ], 'conversation_page_key_static_key', 'conversation', -1)

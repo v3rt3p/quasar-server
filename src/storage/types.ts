@@ -5045,10 +5045,28 @@ export interface StationInfo {
 }
 
 export interface StationInfoProvider {
+  createWakeGroup(name: string, duids: string[]): Promise<WakeGroupInfo>
+
+  deleteWakeGroup(id: string): Promise<void>
+
   getInfo(duid: string, platform: string): Promise<StationInfo>
+
+  getOtherWakeGroupStations(duid: string): Promise<string[]>
+
   getStationInfos(): Promise<StationInfo[]>
+
+  getWakeGroups(): Promise<WakeGroupInfo[]>
 
   updateNameAndQuasarConfig (duid: string, name: string | undefined,
     config: QuasarConfigPatch | undefined): Promise<StationInfo>
+
   updateNetworkInfo(duid: string, platform: string, networkInfo: unknown): Promise<StationInfo>
+
+  updateWakeGroup(id: string, name: string | undefined, duids: string[] | undefined): Promise<WakeGroupInfo>
+}
+
+export interface WakeGroupInfo {
+  duids: string[]
+  id: string,
+  name: string,
 }
